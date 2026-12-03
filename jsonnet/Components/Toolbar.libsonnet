@@ -136,6 +136,42 @@ local t9PinyinBarLayout = [
   },
 ];
 
+// 九键常态（没有输入拼音、还没有候选）时显示的工具栏：
+// 行结构、行高与打字时的横向候选完全相同，只是音节栏和候选词栏留空，
+// 这样分隔线在刚打开键盘时就常态显示（与 iOS 原生九键一致），开始打字后位置也不会跳动。
+local t9IdleToolbarLayout = [
+  {
+    VStack: {
+      subviews: [
+        {
+          HStack: {
+            style: t9PinyinRowStyleName,
+            subviews: [{ Cell: t9PinyinDividerSpacerName }],
+          },
+        },
+        {
+          HStack: {
+            style: t9PinyinDividerRowStyleName,
+            subviews: [{ Cell: t9PinyinDividerName }],
+          },
+        },
+        {
+          HStack: {
+            style: t9PinyinDividerSpacerRowStyleName,
+            subviews: [{ Cell: t9PinyinDividerSpacerName }],
+          },
+        },
+        {
+          HStack: {
+            style: t9HorizontalCandidatesRowStyleName,
+            subviews: [{ Cell: t9PinyinDividerSpacerName }],
+          },
+        },
+      ],
+    },
+  },
+];
+
 local newT9PinyinBar(isDark=false, isPortrait=false) = {
   // 音节栏集合
   [t9HorizontalSymbolsName]: {
@@ -167,8 +203,8 @@ local newT9PinyinBar(isDark=false, isPortrait=false) = {
     backgroundStyle: 't9PinyinDividerBackgroundStyle',
   },
   t9PinyinDividerBackgroundStyle: utils.newGeometryStyle({
-    normalColor: colors.separatorColor,
-    highlightColor: colors.separatorColor,
+    normalColor: colors.t9PinyinDividerColor,
+    highlightColor: colors.t9PinyinDividerColor,
   }, isDark),
   [t9PinyinDividerSpacerName]: {
     action: 'none',
@@ -210,37 +246,49 @@ local newExpandButton(isDark) = {
 // MARK: - 纵排候选字
 
 local verticalCandidateCollectionViewName = 'verticalCandidates';
-local verticalLastRowStyleName = 'verticalLastRowStyle';
 local verticalCandidatePageUpButtonStyleName = 'verticalPageUpButtonStyle';
 local verticalCandidatePageDownButtonStyleName = 'verticalPageDownButtonStyle';
 local verticalCandidateReturnButtonStyleName = 'verticalReturnButtonStyle';
 local verticalCandidateBackspaceButtonStyleName = 'verticalBackspaceButtonStyle';
+
+// 纵向候选展开态：候选词列表占左侧大部分宽度，右侧是一列竖排的 4 个功能键
+// （从上到下：返回 / 退格 / 下一页 / 上一页）。列宽固定，不随设备宽度变化；
+// 按键之间不需要额外的间隔格，每个按键自己的 insets 就在相邻按键间留出间隙。
+local verticalToolColumnStyleName = 'verticalToolColumnStyle';
+local newVerticalToolColumnStyle = {
+  [verticalToolColumnStyleName]: { size: { width: keyboardParams.verticalCandidateStyle.toolColumnWidth } },
+};
+
+local verticalToolButtonBackgroundStyleName = 'verticalToolButtonBackgroundStyle';
+local newVerticalToolButtonBackgroundStyle(isDark) = {
+  [verticalToolButtonBackgroundStyleName]: utils.newGeometryStyle({
+    cornerRadius: keyboardParams.verticalCandidateStyle.toolButtonCornerRadius,
+    insets: keyboardParams.verticalCandidateStyle.toolButtonInsets,
+    normalColor: colors.systemButtonBackgroundColor,
+    highlightColor: colors.systemButtonHighlightedBackgroundColor,
+  }, isDark),
+};
 
 local verticalCandidatesLayout = [
   {
     HStack: {
       subviews: [
         {
-          Cell: verticalCandidateCollectionViewName,
-        },
-      ],
-    },
-  },
-  {
-    HStack: {
-      style: verticalLastRowStyleName,
-      subviews: [
-        {
-          Cell: verticalCandidatePageUpButtonStyleName,
+          // 同级子项必须是同一种容器类型（这里统一用 VStack），否则元书会把整个区域渲染成空白。
+          VStack: {
+            subviews: [{ Cell: verticalCandidateCollectionViewName }],
+          },
         },
         {
-          Cell: verticalCandidatePageDownButtonStyleName,
-        },
-        {
-          Cell: verticalCandidateReturnButtonStyleName,
-        },
-        {
-          Cell: verticalCandidateBackspaceButtonStyleName,
+          VStack: {
+            style: verticalToolColumnStyleName,
+            subviews: [
+              { Cell: verticalCandidateReturnButtonStyleName },
+              { Cell: verticalCandidateBackspaceButtonStyleName },
+              { Cell: verticalCandidatePageDownButtonStyleName },
+              { Cell: verticalCandidatePageUpButtonStyleName },
+            ],
+          },
         },
       ],
     },
@@ -274,18 +322,22 @@ local t9PinyinBarVerticalCandidatesLayout = [
         {
           HStack: {
             subviews: [
-              { Cell: verticalCandidateCollectionViewName },
-            ],
-          },
-        },
-        {
-          HStack: {
-            style: verticalLastRowStyleName,
-            subviews: [
-              { Cell: verticalCandidatePageUpButtonStyleName },
-              { Cell: verticalCandidatePageDownButtonStyleName },
-              { Cell: verticalCandidateReturnButtonStyleName },
-              { Cell: verticalCandidateBackspaceButtonStyleName },
+              {
+                VStack: {
+                  subviews: [{ Cell: verticalCandidateCollectionViewName }],
+                },
+              },
+              {
+                VStack: {
+                  style: verticalToolColumnStyleName,
+                  subviews: [
+                    { Cell: verticalCandidateReturnButtonStyleName },
+                    { Cell: verticalCandidateBackspaceButtonStyleName },
+                    { Cell: verticalCandidatePageDownButtonStyleName },
+                    { Cell: verticalCandidatePageUpButtonStyleName },
+                  ],
+                },
+              },
             ],
           },
         },
@@ -314,16 +366,10 @@ local newVerticalCandidateCollectionStyle(isDark) = {
   verticalCandidateStyle: newCandidateStyle(keyboardParams.candidateStyle { insets: { left: 6, right: 6, top: 4, bottom: 4 } }, isDark),
 };
 
-local verticalLastRowStyle = {
-  [verticalLastRowStyleName]:
-    {
-      size: { height: keyboardParams.verticalCandidateStyle.bottomRowHeight },
-    },
-};
 
 local newVerticalCandidatePageUpButtonStyle(isDark) = {
   [verticalCandidatePageUpButtonStyleName]:
-    utils.newBackgroundStyle(style=basicStyle.systemButtonBackgroundStyleName)
+    utils.newBackgroundStyle(style=verticalToolButtonBackgroundStyleName)
     + utils.newForegroundStyle(style=verticalCandidatePageUpButtonStyleName + 'ForegroundStyle')
     + {
       action: keyboardParams.verticalCandidateStyle.pageUpButton.action,
@@ -334,7 +380,7 @@ local newVerticalCandidatePageUpButtonStyle(isDark) = {
 
 local newVerticalCandidatePageDownButtonStyle(isDark) = {
   [verticalCandidatePageDownButtonStyleName]:
-    utils.newBackgroundStyle(style=basicStyle.systemButtonBackgroundStyleName)
+    utils.newBackgroundStyle(style=verticalToolButtonBackgroundStyleName)
     + utils.newForegroundStyle(style=verticalCandidatePageDownButtonStyleName + 'ForegroundStyle')
     + {
       action: keyboardParams.verticalCandidateStyle.pageDownButton.action,
@@ -346,7 +392,7 @@ local newVerticalCandidatePageDownButtonStyle(isDark) = {
 
 local newVerticalCandidateReturnButtonStyle(isDark) = {
   [verticalCandidateReturnButtonStyleName]:
-    utils.newBackgroundStyle(style=basicStyle.systemButtonBackgroundStyleName)
+    utils.newBackgroundStyle(style=verticalToolButtonBackgroundStyleName)
     + utils.newForegroundStyle(style=verticalCandidateReturnButtonStyleName + 'ForegroundStyle')
     + {
       action: keyboardParams.verticalCandidateStyle.returnButton.action,
@@ -358,7 +404,7 @@ local newVerticalCandidateReturnButtonStyle(isDark) = {
 
 local newVerticalCandidateBackspaceButtonStyle(isDark) = {
   [verticalCandidateBackspaceButtonStyleName]:
-    utils.newBackgroundStyle(style=basicStyle.systemButtonBackgroundStyleName)
+    utils.newBackgroundStyle(style=verticalToolButtonBackgroundStyleName)
     + utils.newForegroundStyle(style=verticalCandidateBackspaceButtonStyleName + 'ForegroundStyle')
     + {
       action: 'backspace',
@@ -412,13 +458,16 @@ local newToolbar(isDark=false, params={}, withT9PinyinBar=false, isPortrait=fals
   + newExpandButton(isDark)
   + (if withT9PinyinBar then newT9PinyinBar(isDark, isPortrait) else {})
   + newVerticalCandidateCollectionStyle(isDark)
-  + verticalLastRowStyle
   + newVerticalCandidatePageUpButtonStyle(isDark)
   + newVerticalCandidatePageDownButtonStyle(isDark)
   + newVerticalCandidateReturnButtonStyle(isDark)
-  + newVerticalCandidateBackspaceButtonStyle(isDark);
+  + newVerticalCandidateBackspaceButtonStyle(isDark)
+  + newVerticalToolButtonBackgroundStyle(isDark)
+  + newVerticalToolColumnStyle;
 
 // 导出
 {
   new: newToolbar,
+  // 九键专用：常态工具栏（分隔线常显），由 PinyinPortrait / PinyinLandscape 叠加使用
+  t9IdleToolbarLayout: t9IdleToolbarLayout,
 }
