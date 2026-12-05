@@ -1,4 +1,5 @@
 local colors = import '../Constants/Colors.libsonnet';
+local fonts = import '../Constants/Fonts.libsonnet';
 local keyboardParams = import '../Constants/Keyboard.libsonnet';
 local basicStyle = import 'BasicStyle.libsonnet';
 local utils = import 'Utils.libsonnet';
@@ -165,6 +166,103 @@ local t9IdleToolbarLayout = [
           HStack: {
             style: t9HorizontalCandidatesRowStyleName,
             subviews: [{ Cell: t9PinyinDividerSpacerName }],
+          },
+        },
+      ],
+    },
+  },
+];
+
+// MARK: - 26 键顶部功能工具栏
+// 26 键字母区上方原本预留了与 T9/数字键盘对齐高度的空白区域（预编辑区 25 + 工具栏 78，
+// 工具栏内部由“拼音音节行(36) + 分隔线(0.5) + 间隔(1.5) + 候选词行(40)”组成，
+// 26 键没有拼音候选，这块区域一直是空白）。
+// 这里复用候选词行（40pt，紧贴 QWERTY 上方）放 10 个功能图标按钮，
+// 上面三行继续留空（复用 t9PinyinDividerSpacerName，不显示分隔线），
+// 总高度与原来完全一致，不影响三种键盘的切换高度。
+// 原来挂在字母键下滑手势上的这 10 个功能已从 Constants/Keyboard.libsonnet 中移除，
+// 全部改由这个工具栏触发。
+// 图标改用 iPhone 系统自带的 SF Symbols（systemImageName），不再用离线转出的 PNG：
+// 颜色直接走 colors.toolbarButtonForegroundColor（= labelColor.primary，浅色黑/深色白），
+// 与键盘里其它系统功能键（展开按钮、纵向候选的翻页/回车/删除键）配色完全一致，
+// 随主题自动变化，不会出现图标和背景同色看不见的问题。
+// 从左到右：行首、TAB、全选、剪切、复制、粘贴、清空、撤销、换行、行尾
+local functionToolbarIcons = [
+  { name: 'funcLineStartButton', systemImageName: 'arrow.left.to.line', action: { shortcut: '#行首' }, hintText: '行首' },
+  { name: 'funcTabButton', systemImageName: 'increase.indent', action: 'tab', hintText: 'Tab' },
+  { name: 'funcSelectAllButton', systemImageName: 'doc.viewfinder.fill', action: { shortcut: '#selectText' }, hintText: '全选' },
+  { name: 'funcCutButton', systemImageName: 'scissors', action: { shortcut: '#cut' }, hintText: '剪切' },
+  { name: 'funcCopyButton', systemImageName: 'doc.on.doc.fill', action: { shortcut: '#copy' }, hintText: '复制' },
+  { name: 'funcPasteButton', systemImageName: 'arrow.down.doc.fill', action: { shortcut: '#paste' }, hintText: '粘贴' },
+  { name: 'funcClearButton', systemImageName: 'trash.fill', action: { shortcut: '#deleteText' }, hintText: '清空' },
+  { name: 'funcUndoButton', systemImageName: 'arrow.uturn.right.square.fill', action: { shortcut: '#undo' }, hintText: '撤销' },
+  { name: 'funcNewlineButton', systemImageName: 'return.left', action: { shortcut: '#换行' }, hintText: '换行' },
+  { name: 'funcLineEndButton', systemImageName: 'arrow.right.to.line', action: { shortcut: '#行尾' }, hintText: '行尾' },
+];
+
+// 功能图标按钮的背景直接复用字母键同一套背景样式（basicStyle.alphabeticButtonBackgroundStyleName），
+// 颜色、圆角、按下反馈都与常规按键完全一致（浅色白底 / 深色灰底），
+// 每个图标自成一个独立的键帽色块，彼此之间有留白区分，整体看起来统一协调。
+// 这个样式已经在 AlphabeticKeyboard.libsonnet 的 new() 里生成过，这里只是引用名字，不用再定义一次。
+
+// 按下气泡（hintStyle）：手指按下图标按钮时弹出一个小气泡显示文字说明，
+// 松手或长按面板弹出时自动消失；是否显示受元书 App 内「按键提示」总开关控制，
+// 皮肤这边只需要按官方文档挂好 hintStyle 字段即可。
+// 气泡背景复用字母键长按气泡同一套背景样式（alphabeticHintBackgroundStyle），
+// 和键盘其它气泡保持一致的圆角、底色；文字颜色复用标准气泡文字色。
+local functionToolbarHintSize = { width: 56, height: 40 };
+local newFunctionToolbarHints(isDark=false) =
+  std.foldl(
+    function(acc, icon)
+      acc + {
+        [icon.name + 'HintStyle']: {
+          size: functionToolbarHintSize,
+          backgroundStyle: basicStyle.alphabeticHintBackgroundStyleName,
+          foregroundStyle: icon.name + 'HintForegroundStyle',
+        },
+        [icon.name + 'HintForegroundStyle']: utils.newTextStyle({
+          text: icon.hintText,
+          fontSize: fonts.toolbarButtonTextFontSize,
+          fontWeight: 'medium',
+          normalColor: colors.standardCalloutForegroundColor,
+        }, isDark),
+      },
+    functionToolbarIcons,
+    {}
+  );
+
+local newFunctionToolbarButtons(isDark=false) =
+  std.foldl(
+    function(acc, icon)
+      acc + {
+        [icon.name]: {
+          backgroundStyle: basicStyle.alphabeticButtonBackgroundStyleName,
+          foregroundStyle: icon.name + 'ForegroundStyle',
+          hintStyle: icon.name + 'HintStyle',
+          action: icon.action,
+        },
+        [icon.name + 'ForegroundStyle']: utils.newSystemImageStyle({
+          systemImageName: icon.systemImageName,
+          normalColor: colors.toolbarButtonForegroundColor,
+          highlightColor: colors.toolbarButtonHighlightedForegroundColor,
+          fontSize: fonts.toolbarButtonImageFontSize,
+        }, isDark),
+      },
+    functionToolbarIcons,
+    {}
+  ) + newFunctionToolbarHints(isDark);
+
+local functionToolbarLayout = [
+  {
+    VStack: {
+      subviews: [
+        { HStack: { style: t9PinyinRowStyleName, subviews: [{ Cell: t9PinyinDividerSpacerName }] } },
+        { HStack: { style: t9PinyinDividerRowStyleName, subviews: [{ Cell: t9PinyinDividerSpacerName }] } },
+        { HStack: { style: t9PinyinDividerSpacerRowStyleName, subviews: [{ Cell: t9PinyinDividerSpacerName }] } },
+        {
+          HStack: {
+            style: t9HorizontalCandidatesRowStyleName,
+            subviews: [{ Cell: icon.name } for icon in functionToolbarIcons],
           },
         },
       ],
@@ -422,13 +520,20 @@ local newVerticalCandidateBackspaceButtonStyle(isDark) = {
 };
 
 
-local newToolbar(isDark=false, params={}, withT9PinyinBar=false, isPortrait=false) =
+// useFunctionIconBar=true：仅用于 26 键字母键盘，复用 withT9PinyinBar 撑起来的高度，
+// 但把横向候选区的内容换成 10 个功能图标按钮（见上面 functionToolbarLayout）。
+// 纵向候选相关的样式仍按 T9 的结构生成，但 26 键没有展开按钮，实际不会被触发。
+local newToolbar(isDark=false, params={}, withT9PinyinBar=false, isPortrait=false, useFunctionIconBar=false) =
   {
     // T9 拼音键盘需要更高的工具栏，容纳音节候选栏 + 分隔线 + 间隔 + 候选词栏；
     // 高度直接取各行之和，保证常态下各行不被压缩。
     toolbarHeight: if withT9PinyinBar then t9PinyinBarTotalHeight else keyboardParams.toolbar.height,
     toolbarStyle: utils.newBackgroundStyle(style=toolbarBackgroundStyleName),
-    toolbarLayout: {},
+    // toolbarLayout 是“空闲态”（没有候选字时）实际显示的内容；horizontalCandidatesLayout
+    // 只有在真的出现候选字时才会盖上来（见官方文档）。26 键没有 RIME 候选，
+    // horizontalCandidatesLayout 永远不会触发，所以功能图标必须放在 toolbarLayout 里，
+    // 不能放在 horizontalCandidatesLayout（这也是图标工具栏之前完全空白的根本原因）。
+    toolbarLayout: if useFunctionIconBar then functionToolbarLayout else {},
     horizontalCandidatesStyle:
       (if withT9PinyinBar
        then { insets: t9PinyinBarContainerInsets }
@@ -436,7 +541,9 @@ local newToolbar(isDark=false, params={}, withT9PinyinBar=false, isPortrait=fals
       {
         backgroundStyle: horizontalCandidateBackgroundStyleName,
       },
-    horizontalCandidatesLayout: if withT9PinyinBar then t9PinyinBarLayout else horizontalCandidatesLayout,
+    horizontalCandidatesLayout:
+      if withT9PinyinBar then t9PinyinBarLayout
+      else horizontalCandidatesLayout,
     verticalCandidatesStyle:
       // T9 展开态与常态使用同一套容器内边距，顶部音节栏位置保持一致
       (if withT9PinyinBar
@@ -463,7 +570,8 @@ local newToolbar(isDark=false, params={}, withT9PinyinBar=false, isPortrait=fals
   + newVerticalCandidateReturnButtonStyle(isDark)
   + newVerticalCandidateBackspaceButtonStyle(isDark)
   + newVerticalToolButtonBackgroundStyle(isDark)
-  + newVerticalToolColumnStyle;
+  + newVerticalToolColumnStyle
+  + (if useFunctionIconBar then newFunctionToolbarButtons(isDark) else {});
 
 // 导出
 {
