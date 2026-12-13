@@ -409,8 +409,13 @@ local fonts = import 'Fonts.libsonnet';
         center: { x: 0.5, y: 0.4 },
         swipeDownText: '？',
         fontSize: fonts.t9ButtonTextFontSize,
-        // 打字（有预编辑）时切换为“分隔”：发送 1 交给九键方案分词
-        notification: ['t9OneButtonPreeditNotification'],
+        // 打字（有预编辑）时切换为“分隔”：发送 1 交给九键方案分词；打字态不保留上滑 / 下滑（~ 表示去掉）
+        preediting: {
+          action: { character: '1' },
+          foregroundStyle: 't9OneButtonPreeditForegroundStyle',
+          swipeUpAction: null,
+          swipeDownAction: null,
+        },
       },
     },
     t9TwoButton: {
@@ -527,7 +532,7 @@ local fonts = import 'Fonts.libsonnet';
         highlightSystemImageName: 'face.smiling.fill',
         // 拼音预编辑状态：保留原「重输」功能，点击清空预编辑区的拼音
         preeditStateAction: { shortcut: '#重输' },
-        notification: ['t9ResetInputButtonPreeditNotification'],
+        preeditStateForegroundStyle: 't9ResetInputButtonPreeditForegroundStyle',
       },
     },
 
@@ -538,9 +543,10 @@ local fonts = import 'Fonts.libsonnet';
         action: 'space',
         swipeUpAction: { shortcut: '#次选上屏' },
         systemImageName: 'space',
-        notification: [
-          'preeditChangedForSpaceButtonNotification',
-        ],
+        // 打字中显示「选定」（不改 action，左右滑动空格仍可移动编码光标）；
+        // 背景沿用 v1 行为切到字母键白底（九键 / 26 键本来就是白底，只影响数字键盘）
+        preeditStateForegroundStyle: 'commitCandidateForegroundStyle',
+        preeditStateBackgroundStyle: 'alphabeticButtonBackgroundStyle',
       },
     },
 
@@ -616,11 +622,8 @@ local fonts = import 'Fonts.libsonnet';
         swipeUpAction: {
           symbol: "\r\n"
         },
+        // 颜色 / 禁用规则见 BasicStyle.newEnterButtonStateParams（Schema v2 states）
         text: '$returnKeyType',
-        notification: [
-          'returnKeyTypeChangedNotification',
-          'preeditChangedForEnterButtonNotification',
-        ],
       },
     },
 

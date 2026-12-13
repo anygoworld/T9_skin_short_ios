@@ -122,10 +122,17 @@ local newSystemButtonBackgroundStyle(isDark=false, params={}) = {
 };
 
 local enterButtonForegroundStyleName = 'enterButtonForegroundStyle';
+local enterButtonDisabledForegroundStyleName = 'enterButtonDisabledForegroundStyle';
 local newEnterButtonForegroundStyle(isDark=false, params={}) = {
   [enterButtonForegroundStyleName]: utils.newTextStyle({
     normalColor: colors.systemButtonForegroundColor,
     highlightColor: colors.systemButtonHighlightedForegroundColor,
+    fontSize: fonts.systemButtonTextFontSize,
+  } + params, isDark) + getKeyboardActionText(params),
+  // 空框禁用回车时的文字：颜色淡化（v2 的 disabled 只拦截交互、不改外观，必须显式指定禁用样式）
+  [enterButtonDisabledForegroundStyleName]: utils.newTextStyle({
+    normalColor: colors.labelColor.tertiary,
+    highlightColor: colors.labelColor.tertiary,
     fontSize: fonts.systemButtonTextFontSize,
   } + params, isDark) + getKeyboardActionText(params),
 };
@@ -154,31 +161,40 @@ local newBlueButtonForegroundStyle(isDark=false, params={}) = {
   } + params, isDark) + getKeyboardActionText(params),
 };
 
-local enterButtonBackgroundStyle = [
-  {
-    styleName: systemButtonBackgroundStyleName,
-    conditionKey: '$returnKeyType',
-    conditionValue: [0, 2, 3, 5, 6, 8, 11],
-  },
-  {
-    styleName: blueButtonBackgroundStyleName,
-    conditionKey: '$returnKeyType',
-    conditionValue: [1, 4, 7, 9, 10],
-  },
-];
+// 回车键状态（Schema v2，三种键盘共用）：
+//   1. 浅色：输入框有内容（hasText，含未上屏编码）且回车类型不是「换行」(0) → 蓝色；
+//      深色：不变蓝，始终灰色。
+//   2. App 开启「空框禁用回车」(enablesReturnKeyAutomatically) 且当前为空（returnKeyEnabled: false）
+//      → 禁用并淡化文字。必须写在最后：多条 states 后者覆盖前者，否则蓝色会盖住禁用态。
+// 回车文字统一用 $returnKeyType，打字时元书会自动在「发送/换行…」和「确定」之间切换。
+local enterBlueReturnKeyTypes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-local enterButtonForegroundStyle = [
-  {
-    styleName: enterButtonForegroundStyleName,
-    conditionKey: '$returnKeyType',
-    conditionValue: [0, 2, 3, 5, 6, 8, 11],
-  },
-  {
-    styleName: blueButtonForegroundStyleName,
-    conditionKey: '$returnKeyType',
-    conditionValue: [1, 4, 7, 9, 10],
-  },
-];
+local newEnterButtonStates(isDark=false) =
+  (
+    if isDark then []
+    else [
+      {
+        when: { hasText: true, returnKeyType: enterBlueReturnKeyTypes },
+        backgroundStyle: blueButtonBackgroundStyleName,
+        foregroundStyle: blueButtonForegroundStyleName,
+      },
+    ]
+  )
+  + [
+    {
+      when: { returnKeyEnabled: false },
+      disabled: true,
+      backgroundStyle: systemButtonBackgroundStyleName,
+      foregroundStyle: enterButtonDisabledForegroundStyleName,
+    },
+  ];
+
+// 回车键的背景 / 前景 / states，各键盘生成回车键时合并到参数里
+local newEnterButtonStateParams(isDark=false) = {
+  backgroundStyle: systemButtonBackgroundStyleName,
+  foregroundStyle: enterButtonForegroundStyleName,
+  states: newEnterButtonStates(isDark),
+};
 
 // 文本文字系统功能键按钮前景样式
 local newTextSystemButtonForegroundStyle(isDark=false, params={}) =
@@ -203,6 +219,31 @@ local newAssetImageSystemButtonForegroundStyle(isDark=false, params={}) =
   } + params, isDark);
 
 
+// Schema v2：把 v1 平铺在按键里的状态字段收进 uppercased / capsLocked / preediting 改写块。
+// Constants/Keyboard.libsonnet 里仍沿用 uppercasedStateAction / preeditStateAction 等参数名，
+// 只在这里转换成 v2 的输出格式；也可以直接传 preediting / states / disabled。
+local nonEmpty(obj) = std.length(std.objectFields(obj)) > 0;
+
+local newStateOverrides(params={}, uppercasedForegroundStyle=null) =
+  local uppercased =
+    (if std.objectHas(params, 'uppercasedStateAction') then { action: params.uppercasedStateAction } else {})
+    + (
+      if uppercasedForegroundStyle != null then { foregroundStyle: uppercasedForegroundStyle }
+      else if std.objectHas(params, 'uppercasedStateForegroundStyle') then { foregroundStyle: params.uppercasedStateForegroundStyle }
+      else {}
+    );
+  local capsLocked =
+    if std.objectHas(params, 'capsLockedStateForegroundStyle') then { foregroundStyle: params.capsLockedStateForegroundStyle } else {};
+  local preediting =
+    (if std.objectHas(params, 'preeditStateAction') then { action: params.preeditStateAction } else {})
+    + (if std.objectHas(params, 'preeditStateBackgroundStyle') then { backgroundStyle: params.preeditStateBackgroundStyle } else {})
+    + (if std.objectHas(params, 'preeditStateForegroundStyle') then { foregroundStyle: params.preeditStateForegroundStyle } else {})
+    + (if std.objectHas(params, 'preediting') then params.preediting else {});
+  (if nonEmpty(uppercased) then { uppercased: uppercased } else {})
+  + (if nonEmpty(capsLocked) then { capsLocked: capsLocked } else {})
+  + (if nonEmpty(preediting) then { preediting: preediting } else {})
+  + utils.extractProperties(params, ['states', 'disabled']);
+
 local newAlphabeticButton(name, isDark=false, params={}, needHint=true) =
   {
     [name]: utils.newBackgroundStyle(style=alphabeticButtonBackgroundStyleName)
@@ -212,10 +253,9 @@ local newAlphabeticButton(name, isDark=false, params={}, needHint=true) =
               else
                 utils.newForegroundStyle(style=name + 'ForegroundStyle')
             )
-            + (
-              if std.objectHas(params, 'uppercasedStateAction') then
-                utils.newForegroundStyle('uppercasedStateForegroundStyle', name + 'UppercaseForegroundStyle')
-              else {}
+            + newStateOverrides(
+              params,
+              if std.objectHas(params, 'uppercasedStateAction') then name + 'UppercaseForegroundStyle' else null
             )
             + (
               if needHint then
@@ -230,16 +270,11 @@ local newAlphabeticButton(name, isDark=false, params={}, needHint=true) =
                 'size',
                 'bounds',
                 'action',
-                'uppercasedStateAction',
                 'repeatAction',
-                'preeditStateAction',
                 'swipeUpAction',
                 'swipeDownAction',
                 'swipeLeftAction',
                 'swipeRightAction',
-                'capsLockedStateForegroundStyle',
-                'preeditStateForegroundStyle',
-                'notification',
               ]
             ),
   }
@@ -297,19 +332,14 @@ local newSystemButton(name, isDark=false, params={}) =
                 'size',
                 'bounds',
                 'action',
-                'uppercasedStateAction',
                 'repeatAction',
-                'preeditStateAction',
                 'swipeUpAction',
                 'swipeDownAction',
                 'swipeLeftAction',
                 'swipeRightAction',
-                'uppercasedStateForegroundStyle',
-                'capsLockedStateForegroundStyle',
-                'preeditStateForegroundStyle',
-                'notification',
               ]
-            ),
+            )
+            + newStateOverrides(params),
   }
   + {
     [name + 'ForegroundStyle']: (
@@ -323,31 +353,8 @@ local newSystemButton(name, isDark=false, params={}) =
   };
 
 
-local returnKeyboardTypeChangedNotification = {
-  returnKeyTypeChangedNotification: {
-    notificationType: 'returnKeyType',
-    returnKeyType: [1, 4, 7],
-    backgroundStyle: blueButtonBackgroundStyleName,
-    foregroundStyle: blueButtonForegroundStyleName,
-  },
-};
-
-local preeditChangedForEnterButtonNotification = {
-  preeditChangedForEnterButtonNotification: {
-    notificationType: 'preeditChanged',
-    backgroundStyle: enterButtonBackgroundStyle,
-    foregroundStyle: enterButtonForegroundStyle,
-  },
-};
-
+// 空格键打字中显示「选定」（由 spaceButton 的 preediting 改写块引用）
 local commitCandidateForegroundStyleName = 'commitCandidateForegroundStyle';
-local preeditChangedForSpaceButtonNotification = {
-  preeditChangedForSpaceButtonNotification: {
-    notificationType: 'preeditChanged',
-    backgroundStyle: alphabeticButtonBackgroundStyleName,
-    foregroundStyle: commitCandidateForegroundStyleName,
-  },
-};
 
 local newCommitCandidateForegroundStyle(isDark=false, params={}) = {
   [commitCandidateForegroundStyleName]: utils.newTextStyle({
@@ -392,13 +399,10 @@ local newCommitCandidateForegroundStyle(isDark=false, params={}) = {
 
   newSystemButton: newSystemButton,
 
-  enterButtonBackgroundStyle: enterButtonBackgroundStyle,
-  enterButtonForegroundStyle: enterButtonForegroundStyle,
+  enterButtonForegroundStyleName: enterButtonForegroundStyleName,
+  enterButtonDisabledForegroundStyleName: enterButtonDisabledForegroundStyleName,
   newEnterButtonForegroundStyle: newEnterButtonForegroundStyle,
+  newEnterButtonStateParams: newEnterButtonStateParams,
+  commitCandidateForegroundStyleName: commitCandidateForegroundStyleName,
   newCommitCandidateForegroundStyle: newCommitCandidateForegroundStyle,
-
-  // notification
-  returnKeyboardTypeChangedNotification: returnKeyboardTypeChangedNotification,
-  preeditChangedForEnterButtonNotification: preeditChangedForEnterButtonNotification,
-  preeditChangedForSpaceButtonNotification: preeditChangedForSpaceButtonNotification,
 }

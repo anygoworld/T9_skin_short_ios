@@ -57,67 +57,13 @@ local createButtonForegroundStyle(isDark, params={}) = {
     basicStyle.newAlphabeticButtonForegroundStyle(isDark, params.params),
 };
 
-// T9 “1”键在打字（有预编辑）时切换为“分隔”：发送 1 交由九键方案做分词
+// T9 “1”键在打字（有预编辑）时显示“分隔”：由 Keyboard.libsonnet 中 t9OneButton 的 preediting 改写块引用
 local t9OneButtonPreeditStyles(isDark) = {
-  t9OneButtonPreeditNotification: {
-    notificationType: 'preeditChanged',
-    // 打字态只保留“分隔”，不设置上滑/下滑动作
-    action: { character: '1' },
-    backgroundStyle: basicStyle.alphabeticButtonBackgroundStyleName,
-    foregroundStyle: 't9OneButtonPreeditForegroundStyle',
-  },
   t9OneButtonPreeditForegroundStyle:
     basicStyle.newAlphabeticButtonForegroundStyle(isDark, {
       text: '分隔',
       fontSize: fonts.t9ButtonTextFontSize,
     }),
-};
-
-// T9 回车/确定键事件通知（参考第三方皮肤思路）：
-// 1) returnKeyType 通知：覆盖所有回车类型，负责刷新常态文字
-// 2) preeditChanged 通知：命中后锁定为蓝色（仅 light 使用）
-// 3) 蓝色态前景用「按 $returnKeyType 分条件的样式数组」，保证每种输入框类型提示词正确
-local t9EnterReturnKeyNotification = {
-  t9EnterReturnKeyChangedNotification: {
-    notificationType: 'returnKeyType',
-    returnKeyType: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    backgroundStyle: 'systemButtonBackgroundStyle',
-    foregroundStyle: 'enterButtonForegroundStyle',
-  },
-};
-
-local t9EnterBlueLabels = [
-  '换行', '前往', 'Google', '加入', 'next',
-  'route', '搜索', '发送', 'Yahoo', '完成',
-  'emergencyCall', 'continue',
-];
-
-local t9EnterBlueTextStyles = {
-  ['t9EnterBlueTextStyle' + i]: {
-    buttonStyleType: 'text',
-    fontSize: 16,
-    normalColor: '#FFFFFF',
-    highlightColor: '#FFFFFF',
-    text: t9EnterBlueLabels[i],
-  }
-  for i in std.range(0, 11)
-};
-
-local t9EnterBlueNotification = {
-  t9EnterBlueNotification: {
-    notificationType: 'preeditChanged',
-    // 命中后锁定，预编辑清空也不恢复（一直保留蓝色提醒）
-    lockedNotificationMatchState: true,
-    backgroundStyle: 'blueButtonBackgroundStyle',
-    foregroundStyle: [
-      {
-        conditionKey: '$returnKeyType',
-        conditionValue: [i],
-        styleName: 't9EnterBlueTextStyle' + i,
-      }
-      for i in std.range(0, 11)
-    ],
-  },
 };
 
 // 窄 VStack 宽度样式
@@ -530,29 +476,19 @@ local newKeyLayout(isDark=false, isPortrait=false) =
     isDark,
     params.keyboard.t9RestInputButton.params,
   )
+  // 打字中显示「重输」（由 t9RestInputButton 的 preediting 改写块引用）
   + {
-    t9ResetInputButtonPreeditNotification: {
-      notificationType: 'preeditChanged',
-      backgroundStyle: basicStyle.systemButtonBackgroundStyleName,
-      foregroundStyle: 't9ResetInputButtonPreeditForegroundStyle',
-    },
     t9ResetInputButtonPreeditForegroundStyle: basicStyle.newTextSystemButtonForegroundStyle(isDark, { text: '重输' }),
   }
 
   // 换行：跨第 3、4 行的合并单元格
-  // 常态灰色；light 模式下有拼音输入后锁定蓝色，dark 保持原色；文字均随 $returnKeyType 变化
   + basicStyle.newSystemButton(
     params.keyboard.enterButton.name,
     isDark,
     doubleRowSize
     + params.keyboard.enterButton.params
-    + {
-      backgroundStyle: basicStyle.systemButtonBackgroundStyleName,
-      foregroundStyle: 'enterButtonForegroundStyle',
-      notification: if isDark
-        then ['t9EnterReturnKeyChangedNotification']
-        else ['t9EnterReturnKeyChangedNotification', 't9EnterBlueNotification'],
-    }
+    // 浅色：有内容且非换行类型时变蓝；深色始终灰色；空框禁用（Schema v2 states）
+    + basicStyle.newEnterButtonStateParams(isDark)
   );
 
 local extraParams = {
@@ -584,14 +520,7 @@ local extraParams = {
     + basicStyle.newAlphabeticHintBackgroundStyle(isDark, { cornerRadius: 10 })
     + newKeyLayout(isDark, isPortrait)
     + t9OneButtonPreeditStyles(isDark)
-    + t9EnterReturnKeyNotification
-    + t9EnterBlueNotification
-    + t9EnterBlueTextStyles
     + basicStyle.newEnterButtonForegroundStyle(isDark, params.keyboard.enterButton.params)
-    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' })
-    // Notifications
-    + basicStyle.returnKeyboardTypeChangedNotification
-    + basicStyle.preeditChangedForEnterButtonNotification
-    + basicStyle.preeditChangedForSpaceButtonNotification,
+    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' }),
 
 }

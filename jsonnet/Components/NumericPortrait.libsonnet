@@ -255,10 +255,9 @@ local newKeyLayout(isDark=false, isPortrait=false) =
   + basicStyle.newSystemButton(
     params.keyboard.enterButton.name,
     isDark,
-    {
-      backgroundStyle: basicStyle.enterButtonBackgroundStyle,
-      foregroundStyle: basicStyle.enterButtonForegroundStyle,
-    } + params.keyboard.enterButton.params
+    params.keyboard.enterButton.params
+    // 与九键 / 26 键共用同一套回车规则（Schema v2 states）
+    + basicStyle.newEnterButtonStateParams(isDark)
   );
 
 local extraParams = {
@@ -288,10 +287,6 @@ local extraParams = {
     + basicStyle.newAlphabeticHintBackgroundStyle(isDark, { cornerRadius: 10 })
     + newKeyLayout(isDark, isPortrait)
     + basicStyle.newEnterButtonForegroundStyle(isDark, params.keyboard.enterButton.params)
-    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' })
-    // Notifications
-    + basicStyle.returnKeyboardTypeChangedNotification
-    + basicStyle.preeditChangedForEnterButtonNotification
-    + basicStyle.preeditChangedForSpaceButtonNotification,
+    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' }),
 
 }

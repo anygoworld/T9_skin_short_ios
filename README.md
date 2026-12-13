@@ -65,9 +65,10 @@
 - **退格**：长按连续删除；上滑「清空」输入框里的全部文字，下滑「撤销」上一步编辑（如误清空）。键面只保留删除图标、不显示「清空」「撤销」角标；滑动时会弹出气泡，上滑显示「清空」、下滑显示「撤销」（点按不弹气泡）。26 键删除键也支持同样的上滑清空 / 下滑撤销（键面不显示提示，滑动时弹气泡），数字键盘的删除键不变
 - **`😊`/`重输`**：常态下是 Emoji 功能键（苹果原生「笑脸」图标），点击打开表情键盘；一旦进入拼音预编辑状态（已有未上屏的拼音），自动切换为「重输」功能，点击清空当前拼音输入，键面同步变回文字「重输」
 - **回车**
-  - 文字随输入框类型显示（换行 / 发送 / 前往 / 搜索 / 完成…），上滑输入换行
-  - 浅色模式：常态灰色，开始输入拼音（出现预编辑）后锁定为蓝色并保持提醒，蓝色状态文字同样随输入框类型变化
+  - 文字随输入框类型显示（换行 / 发送 / 前往 / 搜索 / 完成…），打字中自动显示「确定」；上滑输入换行
+  - 浅色模式：输入框有内容（含未上屏的拼音）且不是「换行」类型时显示蓝色，删空后立即恢复灰色；备忘录等换行类型输入框始终灰色
   - 深色模式：始终为灰色，只保留动态文字
+  - 微信聊天框、Safari 搜索栏等要求「空框禁用回车」的输入框为空时，回车变灰、文字变淡且不可点击（上滑换行也一并失效），与系统键盘一致
 
 ### 候选栏
 - **纵向候选展开态**：候选词列表占左侧大部分宽度，右侧是一列竖排的 4 个圆角功能键，从上到下依次为返回 / 退格 / 下一页 / 上一页；「返回」用倒退箭头，呼应展开按钮的箭头方向。
@@ -95,7 +96,7 @@
 - **横屏**：左半区为上述数字键盘，右半区为分类符号面板。
 - `拼音` 切回 T9 拼音键盘，`#@¥` 切符号键盘。
 - `.` 上滑输入 `,`；`=` 上滑输入 `+`。
-- **回车**：文字随输入框类型显示，在「前往 / next / 发送 / 完成」等类型的输入框里显示为蓝色（浅色、深色模式相同）。
+- **回车**：与 T9 拼音键盘规则相同（见上文「回车」）——浅色模式有内容且非换行类型时变蓝，深色模式始终灰色，空框禁用。
 
 ## 26 键英文键盘
 
@@ -156,9 +157,12 @@
 
 ### 回车
 
-- 文字随输入框类型显示，上滑输入换行。
-- **浅色模式**：常态灰色，首次输入字母后锁定为蓝色并保持提醒。26 键英文直接上屏、没有 RIME 预编辑，因此通过监听 `a`–`z` / `A`–`Z` 的按键动作触发；蓝色状态文字直接使用 `$returnKeyType`。
-- **深色模式**：不监听字母；在「前往 / next / 发送」类型的输入框里显示为蓝色，其余为灰色。
+与 T9 拼音键盘、数字键盘共用同一套规则（`BasicStyle.newEnterButtonStateParams`）：
+
+- 文字随输入框类型显示（换行 / 发送 / 前往 / 搜索 / 完成…），打字中自动显示「确定」；上滑输入换行
+- 浅色模式：输入框有内容（26 键直接上屏的字母同样算）且不是「换行」类型时显示蓝色，删空后立即恢复灰色；备忘录等换行类型输入框始终灰色
+- 深色模式：始终为灰色，只保留动态文字
+- 微信聊天框、Safari 搜索栏等要求「空框禁用回车」的输入框为空时，回车变灰、文字变淡且不可点击（上滑换行也一并失效），与系统键盘一致
 
 ## 安装
 
@@ -169,15 +173,14 @@
 
 ## 环境要求
 
-- 元书输入法 **1.6.0** 及以上
+- 支持皮肤 **Schema v2** 的元书版本（本皮肤已在 `config.yaml` 声明 `schemaVersion: 2`，回车用到 v2 的 `hasText` / `returnKeyEnabled` 条件）
 - RIME「中文九键」方案（雾凇拼音自带的「中文九键」即可）
 - 拼音音节栏（`t9HorizontalSymbols`）需要较新版本的元书（TestFlight ≥ 639）
 
 ## 已知限制
 
 - 拼音音节栏的音节间距、字号由元书内部决定。皮肤里的 `interCellSpacing`、`maxColumns`、单元格 `insets`、字号等设置实测均不生效，目前无法调整。
-- 回车的蓝色锁定在键盘视图重建后会重置（收起再呼出键盘、切换应用后回到灰色）。
-- T9 拼音键盘的回车蓝色提醒只在浅色模式生效。
+- 回车蓝色提醒只在浅色模式生效（深色模式按设计保持灰色）。
 - 26 键顶部功能工具栏的按钮使用元书快捷指令（`#行首` `#行尾` `#selectText` `#copy` `#paste` `#cut` `#deleteText` `#undo` `#换行`），需要较新版本的元书；个别指令在旧版本中可能不生效。
 - **撤销**依赖当前 App 自身的撤销记录：备忘录、信息等系统 App 一般可用，部分 App（某些网页输入框、微信等）可能不支持或只能撤回一部分。
 - 26 键的行首 / 行尾 / Tab / 全选 / 剪切 / 复制 / 粘贴 / 清空 / 撤销 / 换行已全部改为顶部功能图标工具栏触发，字母键的下滑手势上不再绑定这些编辑操作，误触风险比以前的下滑布局更低。
@@ -217,7 +220,7 @@ jsonnet -m . jsonnet/main.jsonnet
 | `jsonnet/Components/AlphabeticKeyboard.libsonnet` | 26 键英文键盘 |
 | `jsonnet/Components/Toolbar.libsonnet` | 顶部工具栏：拼音音节栏、横向 / 纵向候选；`useFunctionIconBar` 开关生成 26 键专用的功能图标工具栏；`showSettingsButton` 开关生成 T9 常态工具栏左右两侧的「元书设置」/「收起键盘」按钮 |
 | `jsonnet/Components/Preedit.libsonnet` | 预编辑区 |
-| `jsonnet/Components/BasicStyle.libsonnet` | 按键背景、前景、通知等公共样式 |
+| `jsonnet/Components/BasicStyle.libsonnet` | 按键背景、前景等公共样式；回车规则 `newEnterButtonStateParams`；`newStateOverrides` 把按键参数转换成 v2 的 `uppercased` / `capsLocked` / `preediting` 改写块 |
 | `jsonnet/Constants/Keyboard.libsonnet` | 按键定义：点击 / 上滑 / 下滑动作、下滑提示文字、键盘高度 |
 | `jsonnet/Constants/` 其余文件 | 颜色、字体 |
 
@@ -227,12 +230,15 @@ jsonnet -m . jsonnet/main.jsonnet
 - **按键区高度**：`Constants/Keyboard.libsonnet` 的 `keyboard.height`（竖屏 216、横屏 160）。
 - **26 键开关**（`AlphabeticKeyboard.libsonnet` 顶部）：
   - `matchT9Height`（默认 `true`）：26 键使用与 T9 相同的顶部区域，保持三种键盘等高。设为 `false` 会让切换时高度变化，连续切换可能卡顿。
-  - `enterBlueOnLetter`（默认 `true`）：浅色模式首次输入字母后回车变蓝。
-  - `enterBlueForegroundMode`（默认 `'variable'`）：蓝色状态文字写法。`'variable'` 直接用 `$returnKeyType`，文件最小、切换最灵敏；`'anchor'` 用 YAML 锚点复用条件样式；`'conditions'` 为最初写法（文件约大一倍）。
+- **回车颜色 / 禁用**：`BasicStyle.libsonnet` 的 `newEnterButtonStateParams`，三种键盘共用。
+  - `enterBlueReturnKeyTypes`：哪些回车类型在有内容时变蓝，默认除 `0`（换行）外全部；`returnKeyType` 数字含义见元书 v2 文档的对照表。
+  - 深色模式不变蓝由 `isDark` 判断；空框禁用规则必须放在 `states` 最后（v2 中后面的规则覆盖前面的）。
+  - 禁用时的文字颜色是 `enterButtonDisabledForegroundStyle`（`labelColor.tertiary`）。
+- **按键的状态写法（Schema v2）**：`Constants/Keyboard.libsonnet` 里仍用 `uppercasedStateAction`、`preeditStateAction`、`preeditStateForegroundStyle`、`preeditStateBackgroundStyle` 这些参数名，也可以直接写 `preediting: { ... }`；生成时由 `BasicStyle.newStateOverrides` 统一转换成 v2 的改写块。不要再使用 v1 的 `notification` / 条件样式数组，v2 不会读取。
 - **上下滑功能**：都在 `Constants/Keyboard.libsonnet` 的按键定义里修改，键面角标会自动跟着变。
   - `swipeUpAction` / `swipeDownAction`：上滑 / 下滑动作。输入字符用 `{ symbol: 'x' }`，编辑操作用 `{ shortcut: '#copy' }` 这类快捷指令。
   - `swipeDownText`（26 键还支持 `swipeUpText`）：快捷指令没有可显示的字符，用它指定角标文字，如 `'复制'`。
-  - `swipeDownSystemImageName`（可选）：下方角标改用 SF Symbols 图标代替文字，如 `'arrow.right.to.line'`（⇥）。目前所有按键都用文字提示，九键 `9` 和 26 键 `o` 的 Tab 都显示为文字 `Tab`。
+  - `swipeDownSystemImageName`（可选）：下方角标改用 SF Symbols 图标代替文字，如 `'arrow.right.to.line'`（⇥）。目前所有按键都用文字提示，例如九键 `2` 键下滑的 Tab 显示为文字 `Tab`（26 键的 Tab 已移到顶部功能图标工具栏）。
   - 九键删除键的上下滑在 `t9BackspaceButton`（只用于九键）；26 键和数字键盘的删除键使用 `backspaceButton`；26 键在 `AlphabeticKeyboard.libsonnet` 生成删除键时额外合并 `swipeUpAction` / `swipeDownAction`（不加 `swipeUpText` / `swipeDownText`，所以没有键面角标），并另外挂一个 `backspaceButtonHintStyle` 用于滑动气泡（底色放在滑动前景数组里，点按不弹气泡）；数字键盘不受影响。
 - **26 键顶部功能工具栏**（`Toolbar.libsonnet` 的 `functionToolbarIcons`）：
   - `functionToolbarIcons`：10 个图标按钮的列表（候选词行用），每项包含按钮名、`systemImageName`（SF Symbols）、`action`（快捷指令）、`hintText`（按下气泡文字）。调整顺序 / 图标 / 文字都在这个数组里改，新增按钮也只需往这个数组里加一项，会自动排进这一行、自动生成样式。
@@ -247,7 +253,6 @@ jsonnet -m . jsonnet/main.jsonnet
 - **分隔线颜色**：`Constants/Colors.libsonnet` 的 `t9PinyinDividerColor`；粗细为顶部行高里的 `dividerHeight`（0.5pt，2 倍屏上正好 1 像素）。
 - **九键常态工具栏**：`Toolbar.libsonnet` 的 `t9IdleToolbarLayout`（不带按钮）/ `t9IdleToolbarLayoutWithSettings`（带左右按钮，`PinyinPortrait.libsonnet` / `PinyinLandscape.libsonnet` 实际使用的是后者）。未打字时元书显示的是 `toolbarLayout`，这里用与横向候选相同的行结构：前 3 行（音节占位、分隔线、间隔）留空，第 4 行（候选词占位行）左侧放「元书设置」、右侧放「收起键盘」；改顶部行高时它会自动跟着变。
 - **T9 工具栏左右按钮**（`newT9SettingsButton` / `newT9DismissButton`，仅常态生效）：左侧「元书设置」固定宽度对齐「123」键（宽度占比 0.17），动作 `{ shortcut: '#keyboardMenu' }`；右侧「收起键盘」同宽对齐右列（退格/😊/换行），动作 `dismissKeyboard`；两者共用工具栏底色背景（`basicStyle.keyboardBackgroundStyleName`），图标字号用 `fonts.toolbarButtonImageFontSize`。点按不弹气泡（不设 `hintStyle`）；改图标、宽度都在这两个函数里改；打字出现候选和展开候选时这两个按钮都不会出现（`newToolbar` 的 `showSettingsButton` 开关只作用于常态布局）。
-- **注意**：在通知的 `foregroundStyle` 里使用 `// JavaScript` 脚本不生效（蓝色块上的文字会消失）。
 
 ## 发布
 
@@ -258,6 +263,15 @@ jsonnet -m . jsonnet/main.jsonnet
 - 发布包包含 `config.yaml`、`demo.png`、`README.md`、`light/`、`dark/`、`jsonnet/`，其中 yaml 由工作流从源码重新生成。
 
 ## 版本更新
+
+> 说明：v1.31–v1.35 的记录沿用上游仓库的编号；本仓库 GitHub Release 的版本号由发布流程按 tag 自动递增（v1.26–v1.29 对应这些改动），从 v1.30 起两者一致。
+
+- **v1.30**：皮肤规范从 Schema v1 迁移到 **Schema v2**，并按「输入框是否有内容」重做回车变蓝。
+  - `config.yaml` 声明 `schemaVersion: 2`，元书导入时不再触发 v1 → v2 自动升级，也不会生成 `.old` 备份。
+  - 回车：浅色模式下输入框有内容（含未上屏拼音）且非换行类型时变蓝，删空立即变灰，收起再呼出键盘也能正确显示；深色模式始终灰色；空框禁用回车的输入框为空时回车不可点击。三种键盘共用同一规则，原来 `[1,4,7]` 与 `[1,4,7,9,10]` 两处蓝色范围不一致的问题一并消除。
+  - 大小写、打字中的按键变化改为 v2 改写块：字母键 / Shift 用 `uppercased` / `capsLocked`；空格「选定」、`1` 键「分隔」（打字中不响应上下滑）、`😊`/「重输」、数字键盘 `.` 用 `preediting`。
+  - 删除全部 v1 通知：26 键的 52 条字母监听、九键回车蓝色锁定及 12 个文字样式、未被引用的回车通知；同时移除 `enterBlueOnLetter`、`enterBlueForegroundMode`、`manifestWithAnchor`。浅色 26 键文件从约 72KB 降到约 55KB。
+  - 涉及源码：`main.jsonnet`、`BasicStyle.libsonnet`、`Keyboard.libsonnet`、`PinyinPortrait/Landscape.libsonnet`、`NumericPortrait/Landscape.libsonnet`、`AlphabeticKeyboard.libsonnet`；以及全部 12 份生成文件和 `config.yaml`。
 
 - **v1.35**：取消工具栏「元书设置」「收起键盘」两个按钮的点按气泡，T9 拼音键盘和 26 键都取消，点按后直接执行动作，不再弹出文字提示。
   - 实现方式：按钮定义去掉 `hintStyle`，并删除对应的 `…HintStyle` / `…HintForegroundStyle` 样式；按钮的位置、图标、动作不变。v1.34 里为气泡做的加宽和文字偏移一并撤掉。
