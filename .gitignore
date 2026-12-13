@@ -1,2 +1,5 @@
 # 本地打包生成的皮肤包，不提交（发布由 GitHub Actions 生成）
 *.cskin
+
+# v2 迁移前的本地备份，不提交
+_v1_backup/

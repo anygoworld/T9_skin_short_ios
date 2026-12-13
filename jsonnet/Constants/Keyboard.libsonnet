@@ -271,7 +271,7 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { symbol: 'l' },
         uppercasedStateAction: { symbol: 'L' },
-        swipeUpAction: { symbol: '"' },
+        swipeUpAction: { symbol: '\\' },
       },
     },
 
@@ -409,8 +409,13 @@ local fonts = import 'Fonts.libsonnet';
         center: { x: 0.5, y: 0.4 },
         swipeDownText: '？',
         fontSize: fonts.t9ButtonTextFontSize,
-        // 打字（有预编辑）时切换为“分隔”：发送 1 交给九键方案分词
-        notification: ['t9OneButtonPreeditNotification'],
+        // 打字（有预编辑）时切换为“分隔”：发送 1 交给九键方案分词；打字态不保留上滑 / 下滑（~ 表示去掉）
+        preediting: {
+          action: { character: '1' },
+          foregroundStyle: 't9OneButtonPreeditForegroundStyle',
+          swipeUpAction: null,
+          swipeDownAction: null,
+        },
       },
     },
     t9TwoButton: {
@@ -418,9 +423,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '2' },
         swipeUpAction: { symbol: '2' },
-        // 下滑：光标到行首
-        swipeDownAction: { shortcut: '#行首' },
-        swipeDownText: '行首',
+        // 下滑：Tab（键面下方显示文字 Tab，与 26 键 o 键一致）
+        swipeDownAction: 'tab',
+        swipeDownText: 'Tab',
         text: 'ABC',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -430,9 +435,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '3' },
         swipeUpAction: { symbol: '3' },
-        // 下滑：光标到行尾
-        swipeDownAction: { shortcut: '#行尾' },
-        swipeDownText: '行尾',
+        // 下滑：粘贴
+        swipeDownAction: { shortcut: '#paste' },
+        swipeDownText: '粘贴',
         text: 'DEF',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -442,9 +447,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '4' },
         swipeUpAction: { symbol: '4' },
-        // 下滑：全选
-        swipeDownAction: { shortcut: '#selectText' },
-        swipeDownText: '全选',
+        // 下滑：换行
+        swipeDownAction: { shortcut: '#换行' },
+        swipeDownText: '换行',
         text: 'GHI',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -454,9 +459,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '5' },
         swipeUpAction: { symbol: '5' },
-        // 下滑：复制
-        swipeDownAction: { shortcut: '#copy' },
-        swipeDownText: '复制',
+        // 下滑：光标到行首
+        swipeDownAction: { shortcut: '#行首' },
+        swipeDownText: '行首',
         text: 'JKL',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -466,9 +471,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '6' },
         swipeUpAction: { symbol: '6' },
-        // 下滑：粘贴
-        swipeDownAction: { shortcut: '#paste' },
-        swipeDownText: '粘贴',
+        // 下滑：光标到行尾
+        swipeDownAction: { shortcut: '#行尾' },
+        swipeDownText: '行尾',
         text: 'MNO',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -478,9 +483,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '7' },
         swipeUpAction: { symbol: '7' },
-        // 下滑：换行
-        swipeDownAction: { shortcut: '#换行' },
-        swipeDownText: '换行',
+        // 下滑：全选
+        swipeDownAction: { shortcut: '#selectText' },
+        swipeDownText: '全选',
         text: 'PQRS',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -502,9 +507,9 @@ local fonts = import 'Fonts.libsonnet';
       params: {
         action: { character: '9' },
         swipeUpAction: { symbol: '9' },
-        // 下滑：Tab（键面下方显示文字 Tab，与 26 键 o 键一致）
-        swipeDownAction: 'tab',
-        swipeDownText: 'Tab',
+        // 下滑：复制
+        swipeDownAction: { shortcut: '#copy' },
+        swipeDownText: '复制',
         text: 'WXYZ',
         fontSize: fonts.t9ButtonTextFontSize,
       },
@@ -521,8 +526,13 @@ local fonts = import 'Fonts.libsonnet';
     t9RestInputButton: {
       name: 't9ResetInputButton',
       params: {
-        action: { shortcut: '#重输' },
-        text: '重输',
+        // 常态：Emoji 功能键，点击切换到 Emoji 键盘（未在皮肤中定义 emojis 键盘，故使用系统内置 Emoji 键盘），键面为苹果原生输入法的「笑脸」符号
+        action: { keyboardType: 'emojis' },
+        systemImageName: 'face.smiling',
+        highlightSystemImageName: 'face.smiling.fill',
+        // 拼音预编辑状态：保留原「重输」功能，点击清空预编辑区的拼音
+        preeditStateAction: { shortcut: '#重输' },
+        preeditStateForegroundStyle: 't9ResetInputButtonPreeditForegroundStyle',
       },
     },
 
@@ -533,9 +543,10 @@ local fonts = import 'Fonts.libsonnet';
         action: 'space',
         swipeUpAction: { shortcut: '#次选上屏' },
         systemImageName: 'space',
-        notification: [
-          'preeditChangedForSpaceButtonNotification',
-        ],
+        // 打字中显示「选定」（不改 action，左右滑动空格仍可移动编码光标）；
+        // 背景沿用 v1 行为切到字母键白底（九键 / 26 键本来就是白底，只影响数字键盘）
+        preeditStateForegroundStyle: 'commitCandidateForegroundStyle',
+        preeditStateBackgroundStyle: 'alphabeticButtonBackgroundStyle',
       },
     },
 
@@ -557,7 +568,9 @@ local fonts = import 'Fonts.libsonnet';
       },
     },
 
-    // 九键专用删除键：上滑清空、下滑撤销（26 键、数字键盘仍用上面的 backspaceButton，不受影响）
+    // 九键专用删除键：上滑清空、下滑撤销（26 键、数字键盘用上面的 backspaceButton；
+    // 26 键在 AlphabeticKeyboard.libsonnet 里另外合并了同样的上下滑动作）。
+    // 九键和 26 键键面都不显示角标，swipeUpText / swipeDownText 目前不再用于键面，仅作说明保留。
     t9BackspaceButton: {
       name: 'backspaceButton',
       params: {
@@ -609,11 +622,8 @@ local fonts = import 'Fonts.libsonnet';
         swipeUpAction: {
           symbol: "\r\n"
         },
+        // 颜色 / 禁用规则见 BasicStyle.newEnterButtonStateParams（Schema v2 states）
         text: '$returnKeyType',
-        notification: [
-          'returnKeyTypeChangedNotification',
-          'preeditChangedForEnterButtonNotification',
-        ],
       },
     },
 

@@ -58,67 +58,13 @@ local createButtonForegroundStyle(isDark, params={}) = {
     basicStyle.newAlphabeticButtonForegroundStyle(isDark, params.params),
 };
 
-// T9 “1”键在打字（有预编辑）时切换为“分隔”：发送 1 交由九键方案做分词
+// T9 “1”键在打字（有预编辑）时显示“分隔”：由 Keyboard.libsonnet 中 t9OneButton 的 preediting 改写块引用
 local t9OneButtonPreeditStyles(isDark) = {
-  t9OneButtonPreeditNotification: {
-    notificationType: 'preeditChanged',
-    // 打字态只保留“分隔”，不设置上滑/下滑动作
-    action: { character: '1' },
-    backgroundStyle: basicStyle.alphabeticButtonBackgroundStyleName,
-    foregroundStyle: 't9OneButtonPreeditForegroundStyle',
-  },
   t9OneButtonPreeditForegroundStyle:
     basicStyle.newAlphabeticButtonForegroundStyle(isDark, {
       text: '分隔',
       fontSize: fonts.t9ButtonTextFontSize,
     }),
-};
-
-// T9 回车/确定键事件通知（参考第三方皮肤思路）：
-// 1) returnKeyType 通知：覆盖所有回车类型，负责刷新常态文字
-// 2) preeditChanged 通知：命中后锁定为蓝色（仅 light 使用）
-// 3) 蓝色态前景用「按 $returnKeyType 分条件的样式数组」，保证每种输入框类型提示词正确
-local t9EnterReturnKeyNotification = {
-  t9EnterReturnKeyChangedNotification: {
-    notificationType: 'returnKeyType',
-    returnKeyType: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    backgroundStyle: 'systemButtonBackgroundStyle',
-    foregroundStyle: 'enterButtonForegroundStyle',
-  },
-};
-
-local t9EnterBlueLabels = [
-  '换行', '前往', 'Google', '加入', 'next',
-  'route', '搜索', '发送', 'Yahoo', '完成',
-  'emergencyCall', 'continue',
-];
-
-local t9EnterBlueTextStyles = {
-  ['t9EnterBlueTextStyle' + i]: {
-    buttonStyleType: 'text',
-    fontSize: 16,
-    normalColor: '#FFFFFF',
-    highlightColor: '#FFFFFF',
-    text: t9EnterBlueLabels[i],
-  }
-  for i in std.range(0, 11)
-};
-
-local t9EnterBlueNotification = {
-  t9EnterBlueNotification: {
-    notificationType: 'preeditChanged',
-    // 命中后锁定，预编辑清空也不恢复（一直保留蓝色提醒）
-    lockedNotificationMatchState: true,
-    backgroundStyle: 'blueButtonBackgroundStyle',
-    foregroundStyle: [
-      {
-        conditionKey: '$returnKeyType',
-        conditionValue: [i],
-        styleName: 't9EnterBlueTextStyle' + i,
-      }
-      for i in std.range(0, 11)
-    ],
-  },
 };
 
 // 半宽 VStack 宽度样式
@@ -567,23 +513,36 @@ local newKeyLayout(isDark=false, isPortrait=false) =
     params.keyboard.spaceButton.params
   )
 
-  // 删除键：上滑清空、下滑撤销，键面正上方 / 正下方显示提示（只用于九键）
+  // 删除键：上滑清空、下滑撤销（只用于九键）。键面只保留删除图标，不显示「清空」「撤销」角标，
+  // 滑动时由下方的气泡提示（与 26 键删除键一致）。
   + basicStyle.newSystemButton(
     params.keyboard.t9BackspaceButton.name,
     isDark,
-    params.keyboard.t9BackspaceButton.params {
-      foregroundStyle: [
-        params.keyboard.t9BackspaceButton.name + 'ForegroundStyle',
-        params.keyboard.t9BackspaceButton.name + 'SwipeUpForegroundStyle',
-        params.keyboard.t9BackspaceButton.name + 'SwipeDownForegroundStyle',
+    params.keyboard.t9BackspaceButton.params,
+  )
+
+  // 九键删除键气泡：上滑弹「清空」、下滑弹「撤销」，点按不弹气泡（与 26 键删除键同一写法）。
+  // 气泡底色作为滑动前景数组的第一层，hintStyle 本身不设 backgroundStyle / foregroundStyle。
+  + {
+    [params.keyboard.t9BackspaceButton.name]+: {
+      hintStyle: params.keyboard.t9BackspaceButton.name + 'HintStyle',
+    },
+    [params.keyboard.t9BackspaceButton.name + 'HintStyle']: {
+      size: { width: 60, height: 50 },
+      swipeUpForegroundStyle: [
+        basicStyle.alphabeticHintBackgroundStyleName,
+        params.keyboard.t9BackspaceButton.name + 'SwipeUpHintForegroundStyle',
+      ],
+      swipeDownForegroundStyle: [
+        basicStyle.alphabeticHintBackgroundStyleName,
+        params.keyboard.t9BackspaceButton.name + 'SwipeDownHintForegroundStyle',
       ],
     },
-  )
-  + {
-    [params.keyboard.t9BackspaceButton.name + 'SwipeUpForegroundStyle']:
-      basicStyle.newAlphabeticButtonSwipeForegroundStyle(isDark, { text: params.keyboard.t9BackspaceButton.params.swipeUpText } + topBadgeLabelUpParams),
+    [params.keyboard.t9BackspaceButton.name + 'SwipeUpHintForegroundStyle']:
+      basicStyle.newAlphabeticButtonHintStyle(isDark, { fontSize: 20 }) + { text: '清空' },
+    [params.keyboard.t9BackspaceButton.name + 'SwipeDownHintForegroundStyle']:
+      basicStyle.newAlphabeticButtonHintStyle(isDark, { fontSize: 20 }) + { text: '撤销' },
   }
-  + createSwipeDownLabelForegroundStyle(isDark, params.keyboard.t9BackspaceButton)
 
   + basicStyle.newSystemButton(
     params.keyboard.alphabeticButton.name,
@@ -600,19 +559,18 @@ local newKeyLayout(isDark=false, isPortrait=false) =
     isDark,
     params.keyboard.t9RestInputButton.params,
   )
+  // 打字中显示「重输」（由 t9RestInputButton 的 preediting 改写块引用）
+  + {
+    t9ResetInputButtonPreeditForegroundStyle: basicStyle.newTextSystemButtonForegroundStyle(isDark, { text: '重输' }),
+  }
 
 
   + basicStyle.newSystemButton(
     params.keyboard.enterButton.name,
     isDark,
     params.keyboard.enterButton.params
-    + {
-      backgroundStyle: basicStyle.systemButtonBackgroundStyleName,
-      foregroundStyle: 'enterButtonForegroundStyle',
-      notification: if isDark
-        then ['t9EnterReturnKeyChangedNotification']
-        else ['t9EnterReturnKeyChangedNotification', 't9EnterBlueNotification'],
-    }
+    // 浅色：有内容且非换行类型时变蓝；深色始终灰色；空框禁用（Schema v2 states）
+    + basicStyle.newEnterButtonStateParams(isDark)
   );
 
 local extraParams = {
@@ -628,9 +586,10 @@ local extraParams = {
     };
 
     preedit.new(isDark)
-    + toolbar.new(isDark, {}, true, isPortrait)
+    + toolbar.new(isDark, {}, true, isPortrait, showSettingsButton=true)
     // 常态（未打字）也显示拼音栏与候选词栏之间的分隔线
-    + { toolbarLayout: toolbar.t9IdleToolbarLayout }
+    // 左侧带「元书设置」按钮（打开元书输入法的「键盘菜单」页面）
+    + { toolbarLayout: toolbar.t9IdleToolbarLayoutWithSettings }
     + halfVStackStyle.style
     + narrowVStackStyle.style
     + wideVStackStyle.style
@@ -643,14 +602,7 @@ local extraParams = {
     + basicStyle.newAlphabeticHintBackgroundStyle(isDark, { cornerRadius: 10 })
     + newKeyLayout(isDark, isPortrait)
     + t9OneButtonPreeditStyles(isDark)
-    + t9EnterReturnKeyNotification
-    + t9EnterBlueNotification
-    + t9EnterBlueTextStyles
     + basicStyle.newEnterButtonForegroundStyle(isDark, params.keyboard.enterButton.params)
-    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' })
-    // Notifications
-    + basicStyle.returnKeyboardTypeChangedNotification
-    + basicStyle.preeditChangedForEnterButtonNotification
-    + basicStyle.preeditChangedForSpaceButtonNotification,
+    + basicStyle.newCommitCandidateForegroundStyle(isDark, { text: '选定' }),
 
 }
